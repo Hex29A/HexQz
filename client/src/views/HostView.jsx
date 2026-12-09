@@ -35,6 +35,8 @@ export default function HostView() {
   const [roundWinner, setRoundWinner] = useState(null);
   const [nextQuestion, setNextQuestion] = useState(null);
   const [joinCodeDisplay, setJoinCodeDisplay] = useState('');
+  const [autoAdvance, setAutoAdvance] = useState(false);
+  const [autoAdvanceSeconds, setAutoAdvanceSeconds] = useState(3);
 
   const noResults = { count: 0, total: 0, answered: [], waiting: [] };
   const inQuestion = started && !finished && !currentPhase && !waitingForContinue && !!currentQuestion;
@@ -49,6 +51,8 @@ export default function HostView() {
     if (data.participants) setParticipants(data.participants);
     setAnswerTimeSeconds(data.answerTimeSeconds || null);
     setSessionName(data.sessionName || '');
+    setAutoAdvance(!!data.autoAdvance);
+    if (data.autoAdvanceSeconds) setAutoAdvanceSeconds(data.autoAdvanceSeconds);
     if (data.joinCode) setJoinCodeDisplay(data.joinCode);
     if (data.status === 'waiting') {
       setStarted(false); setFinished(false); setCurrentPhase(null); setWaitingForContinue(false);
@@ -85,6 +89,7 @@ export default function HostView() {
     handlers: {
       'disconnect': () => setConnected(false),
       'session:state': applyState,
+      'session:auto_advance': (d) => { setAutoAdvance(!!d.autoAdvance); if (d.autoAdvanceSeconds) setAutoAdvanceSeconds(d.autoAdvanceSeconds); },
       'session:participant_joined': (p) => setParticipants(prev => [...prev, p]),
       'session:get_ready': (d) => {
         setStarted(true); setTotalQuestions(d.totalQuestions); setQuestionIndex(d.nextQuestionIndex);
@@ -125,6 +130,38 @@ export default function HostView() {
       body: JSON.stringify({})
     });
   };
+
+  const toggleAutoAdvance = async (enabled) => {
+    setAutoAdvance(enabled); // optimistic, the socket event or a reload corrects it
+    try {
+      const res = await fetch(`/api/session/${sessionId}/auto-advance`, {
+        method: 'POST',
+        headers: { 'X-Admin-Token': adminToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled })
+      });
+      if (!res.ok) reload();
+    } catch (e) {
+      console.error('Auto-advance failed:', e);
+      reload();
+    }
+  };
+
+  const autoAdvanceToggle = (
+    <label className="flex items-center gap-3 cursor-pointer">
+      <input
+        type="checkbox"
+        checked={autoAdvance}
+        onChange={(e) => toggleAutoAdvance(e.target.checked)}
+        className="w-5 h-5 rounded accent-accent"
+      />
+      <span>
+        <span className="font-semibold">Auto-advance</span>
+        <span className="block text-xs text-gray-400">
+          {autoAdvance ? `Moves on by itself ${autoAdvanceSeconds} s after each question's results` : 'You press Continue after each question'}
+        </span>
+      </span>
+    </label>
+  );
 
   const [continuing, setContinuing] = useState(false);
   const [advancing, setAdvancing] = useState(false);
@@ -410,6 +447,8 @@ export default function HostView() {
           <p className="text-gray-400 text-center">Join at <span className="text-white font-mono">{joinUrl}</span></p>
         </div>
         
+        <div className="bg-gray-800 rounded-xl p-4 mb-4" data-testid="auto-advance-toggle">{autoAdvanceToggle}</div>
+
         <button onClick={startQuiz} disabled={participants.length === 0}
           className="w-full px-8 py-4 bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg font-semibold text-xl transition">
           ▶️ Start Quiz
@@ -543,6 +582,7 @@ export default function HostView() {
           </div>
         ) : waitingForContinue ? (
           <div>
+            <div className="bg-gray-800 rounded-xl p-4 mb-4">{autoAdvanceToggle}</div>
             <div className="flex gap-4 mb-4">
               {/* Stats panel */}
               {questionStats && (

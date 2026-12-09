@@ -36,6 +36,8 @@ ensureColumn('quiz', 'get_ready_seconds', 'INTEGER');
 ensureColumn('quiz', 'reveal_seconds', 'INTEGER');
 ensureColumn('quiz', 'winner_seconds', 'INTEGER');
 ensureColumn('session', 'auto_mode', 'INTEGER DEFAULT 0');
+// Pause (seconds) before auto-advance moves on from waiting_for_continue.
+ensureColumn('session', 'auto_advance_seconds', 'INTEGER DEFAULT 3');
 ensureColumn('session', 'answer_time_seconds', 'INTEGER');
 ensureColumn('session', 'scoreboard_pause_seconds', 'INTEGER DEFAULT 10');
 ensureColumn('session', 'question_started_at', 'INTEGER');

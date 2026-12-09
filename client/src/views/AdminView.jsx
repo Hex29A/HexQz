@@ -47,6 +47,7 @@ export default function AdminView() {
   const [useTimers, setUseTimers] = useState(true);
   const [sessionAnswerTime, setSessionAnswerTime] = useState('30');
   const [sessionScoreboardPause, setSessionScoreboardPause] = useState('10');
+  const [sessionAutoAdvance, setSessionAutoAdvance] = useState(false);
 
   const loadQuiz = async () => {
     const res = await fetch(`/api/quiz/${adminToken}`);
@@ -72,7 +73,8 @@ export default function AdminView() {
         sessionName: newSessionName.trim() || null,
         useTimers,
         answerTimeSeconds: useTimers ? clampInt(sessionAnswerTime, 5, 300, 30) : null,
-        scoreboardPauseSeconds: clampInt(sessionScoreboardPause, 3, 60, 10)
+        scoreboardPauseSeconds: clampInt(sessionScoreboardPause, 3, 60, 10),
+        autoAdvance: sessionAutoAdvance
       })
     });
     const data = await res.json();
@@ -81,6 +83,7 @@ export default function AdminView() {
       setNewSessionName('');
       setUseTimers(true);
       setSessionAnswerTime(30);
+      setSessionAutoAdvance(false);
       rememberAdminToken(data.sessionId, adminToken); navigate(`/host/${data.sessionId}`);
     } else {
       alert('Failed to create session: ' + (data.error || 'Unknown error'));
@@ -424,6 +427,23 @@ export default function AdminView() {
                   </div>
                 </div>
               )}
+            </div>
+
+            <div className="mb-4 p-4 bg-gray-700/50 rounded-lg">
+              <label className="flex items-center gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={sessionAutoAdvance}
+                  onChange={(e) => setSessionAutoAdvance(e.target.checked)}
+                  className="w-5 h-5 rounded accent-accent"
+                />
+                <div>
+                  <span className="font-semibold">⏭️ Auto-advance</span>
+                  <p className="text-xs text-gray-400 mt-0.5">
+                    {sessionAutoAdvance ? 'The quiz moves on by itself after each question; no Continue needed' : 'Host presses Continue after each question'}
+                  </p>
+                </div>
+              </label>
             </div>
 
             <div className="flex gap-3">

@@ -129,6 +129,8 @@ Set per quiz on its admin page (`/admin/:adminToken`):
 
 Answer time and auto-advance are chosen per session when it is created.
 
+**Auto-advance** lets a quiz run without a host at the controls: once a question's results have been shown, the session moves on to the next question by itself after a short pause (default 3 s, 1–30 s), through the usual get ready countdown. A question still closes early when everyone has answered, so with answer time off or on the quiz keeps its own rhythm. Tick *Auto-advance* when creating the session, or toggle it on the host screen before or during the quiz (the host's Continue button keeps working either way). The API is `POST /api/session/:id/auto-advance` with `{ "enabled": true, "seconds": 3 }` and the host's `X-Admin-Token`; `autoAdvance` and `autoAdvanceSeconds` are part of the session state.
+
 ### Scoring
 
 Response time is measured on the server, from the moment the question is sent until the answer arrives. Points fall linearly from 1000 to 0 over the answer time, so on a 10-second question one second of delay costs 100 points. Changing an answer re-times it. Question images are preloaded during the get ready countdown so a slow download does not count against the player.

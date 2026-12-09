@@ -4,6 +4,7 @@ Notable changes, newest first. Dates are deploy dates.
 
 ## 2026-12-09
 
+- **Auto-advance** — the README promised an auto-mode, but nothing ever switched it on and the engine waited in `waiting_for_continue` until the host pressed Continue. A session can now have auto-advance: after each question's results it moves on to the next question by itself after a configurable pause (default 3 s). Chosen in the new-session dialog or toggled on the host screen before or during the quiz; the Continue button still works. Stored in `session.auto_mode` and the new `session.auto_advance_seconds`, and re-armed after a server restart.
 - **Server dependency security update** — closes the high-severity `engine.io` Dependabot alert by moving the lockfile to engine.io 6.6.13, and the related `ws` advisory (unbounded automatic pong responses) via `ws` 8.23.1 and socket.io-adapter 2.5.9. Lockfile-only change, no code changes; `npm audit --omit=dev` reports 0 vulnerabilities and the server test suite passes.
 
 ## 2026-10-18
