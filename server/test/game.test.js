@@ -552,3 +552,93 @@ test('pacing: per-quiz screen times with defaults, clamped, image preloaded duri
   assert.ok(Date.now() - begun < 4000, 'short get ready honoured');
   assert.equal(q.preloadImageUrl, null);
 });
+
+test('auto-advance: waiting_for_continue moves on by itself, runs to the end without the host', async () => {
+  const token = await createQuiz();
+  await c.put(`/quiz/${token}`, { title: 'Testquiz', hideScoresUntilEnd: true, getReadySeconds: 2 });
+  const q1 = await addSingleChoice(token);
+  const q2 = await addSingleChoice(token);
+  const s = await createSession(token, { autoAdvance: true, autoAdvanceSeconds: 1 });
+  const p = await register(s.joinCode, 'Ledare');
+
+  const first = await start(s.sessionId, token);
+  assert.equal(first.autoAdvance, true, 'flag survives start');
+  assert.equal(first.autoAdvanceSeconds, 1);
+  const closedAt = Date.now();
+  await answer(p, q1, { answerId: first.answers.find(a => a.text === 'Paris').id });
+  // everyone answered -> closes -> waiting_for_continue -> (1 s) -> get_ready -> question 2, no Continue pressed
+  const second = await waitFor(c, s.sessionId, st => st.currentPhase === 'question' && st.question?.id === q2, 12000);
+  assert.ok(Date.now() - closedAt >= 2500, 'paused for the auto-advance delay plus get ready');
+  await answer(p, q2, { answerId: second.answers.find(a => a.text === 'Paris').id });
+  const done = await waitFor(c, s.sessionId, st => st.status === 'finished', 12000);
+  assert.equal(done.scores[0].score, 2);
+});
+
+test('auto-advance: off by default, the host can turn it on mid-session and off again', async () => {
+  const token = await createQuiz();
+  await c.put(`/quiz/${token}`, { title: 'Testquiz', hideScoresUntilEnd: true, getReadySeconds: 2 });
+  const q1 = await addSingleChoice(token);
+  const q2 = await addSingleChoice(token);
+  const s = await createSession(token);
+  const p = await register(s.joinCode, 'Ledare');
+  const host = { 'x-admin-token': token };
+  const url = `/session/${s.sessionId}/auto-advance`;
+
+  assert.equal((await c.post(url, { enabled: true })).status, 403, 'host only');
+  assert.equal((await c.post(url, { enabled: 'yes' }, host)).status, 400, 'validated');
+
+  const first = await start(s.sessionId, token);
+  assert.equal(first.autoAdvance, false);
+  await answer(p, q1, { answerId: first.answers.find(a => a.text === 'Paris').id });
+  await waitFor(c, s.sessionId, st => st.currentPhase === 'waiting_for_continue');
+  await sleep(2500);
+  assert.equal((await c.get(`/session/${s.sessionId}/current`)).body.currentPhase, 'waiting_for_continue', 'manual mode waits for the host');
+
+  // on, with the delay clamped: the pending wait now runs out by itself
+  const on = await c.post(url, { enabled: true, seconds: 0 }, host);
+  assert.equal(on.status, 200);
+  assert.deepEqual([on.body.autoAdvance, on.body.autoAdvanceSeconds], [true, 1], 'delay clamped to the minimum');
+  await waitFor(c, s.sessionId, st => st.currentPhase === 'question' && st.question?.id === q2, 12000);
+
+  // off again before the next wait: it stops and waits for the host
+  assert.equal((await c.post(url, { enabled: false }, host)).status, 200);
+  const second = (await c.get(`/session/${s.sessionId}/current`)).body;
+  await answer(p, q2, { answerId: second.answers.find(a => a.text === 'Paris').id });
+  await waitFor(c, s.sessionId, st => st.status === 'finished', 6000); // last question: finishes either way
+});
+
+test('auto-advance: turning it off during the wait cancels the pending advance', async () => {
+  const token = await createQuiz();
+  await c.put(`/quiz/${token}`, { title: 'Testquiz', hideScoresUntilEnd: true, getReadySeconds: 2 });
+  const q1 = await addSingleChoice(token);
+  await addSingleChoice(token);
+  const s = await createSession(token, { autoAdvance: true, autoAdvanceSeconds: 3 });
+  const p = await register(s.joinCode, 'Ledare');
+  const first = await start(s.sessionId, token);
+  await answer(p, q1, { answerId: first.answers.find(a => a.text === 'Paris').id });
+  await waitFor(c, s.sessionId, st => st.currentPhase === 'waiting_for_continue');
+  await c.post(`/session/${s.sessionId}/auto-advance`, { enabled: false }, { 'x-admin-token': token });
+  await sleep(4000);
+  assert.equal((await c.get(`/session/${s.sessionId}/current`)).body.currentPhase, 'waiting_for_continue');
+});
+
+test('auto-advance: a restart while waiting re-arms the advance', async () => {
+  const token = await createQuiz();
+  await c.put(`/quiz/${token}`, { title: 'Testquiz', hideScoresUntilEnd: true, getReadySeconds: 2 });
+  const q1 = await addSingleChoice(token);
+  const q2 = await addSingleChoice(token);
+  const s = await createSession(token, { autoAdvance: true, autoAdvanceSeconds: 4 });
+  const p = await register(s.joinCode, 'Resa');
+  const first = await start(s.sessionId, token);
+  await answer(p, q1, { answerId: first.answers.find(a => a.text === 'Paris').id });
+  await waitFor(c, s.sessionId, st => st.currentPhase === 'waiting_for_continue');
+
+  await server.stop();
+  db.close();
+  server = await startServer({ dbPath: server.dbPath });
+  c = api(server.base);
+  db = new Database(server.dbPath, { readonly: true });
+
+  const resumed = await waitFor(c, s.sessionId, st => st.currentPhase === 'question' && st.question?.id === q2, 15000);
+  assert.equal(resumed.autoAdvance, true);
+});

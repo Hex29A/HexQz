@@ -30,7 +30,7 @@ router.post('/quiz/:adminToken/session', (req, res) => {
   const quiz = db.prepare('SELECT * FROM quiz WHERE admin_token = ?').get(req.params.adminToken);
   if (!quiz) return res.status(404).json({ error: 'Quiz not found' });
 
-  const { useTimers, answerTimeSeconds, scoreboardPauseSeconds } = req.body;
+  const { useTimers, answerTimeSeconds, scoreboardPauseSeconds, autoAdvance, autoAdvanceSeconds } = req.body;
   const name = str(req.body.sessionName, { field: 'sessionName', max: 100 });
   const answerTime = useTimers ? Math.max(5, Math.min(300, parseInt(answerTimeSeconds) || 30)) : null;
   const scoreboardPause = Math.max(3, Math.min(60, parseInt(scoreboardPauseSeconds) || 10));
@@ -38,9 +38,9 @@ router.post('/quiz/:adminToken/session', (req, res) => {
   const sessionId = randomUUID();
   const joinCode = engine.generateJoinCode();
   db.prepare(`
-    INSERT INTO session (id, quiz_id, join_code, session_name, answer_time_seconds, scoreboard_pause_seconds, status, current_question_index)
-    VALUES (?, ?, ?, ?, ?, ?, 'waiting', 0)
-  `).run(sessionId, quiz.id, joinCode, name, answerTime, scoreboardPause);
+    INSERT INTO session (id, quiz_id, join_code, session_name, answer_time_seconds, scoreboard_pause_seconds, auto_mode, auto_advance_seconds, status, current_question_index)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'waiting', 0)
+  `).run(sessionId, quiz.id, joinCode, name, answerTime, scoreboardPause, autoAdvance ? 1 : 0, engine.clampAutoAdvanceSeconds(autoAdvanceSeconds));
 
   res.status(201).json({ sessionId, joinCode, sessionName: name });
 });
@@ -71,6 +71,7 @@ router.get('/quiz/:adminToken/sessions', (req, res) => {
     createdAt: s.created_at,
     answerTimeSeconds: s.answer_time_seconds,
     scoreboardPauseSeconds: s.scoreboard_pause_seconds,
+    autoAdvance: !!s.auto_mode,
     winner: s.status === 'finished' && s.winner_name ? { name: s.winner_name, score: s.winner_score } : null
   })));
 });
@@ -88,6 +89,16 @@ router.post('/session/:sessionId/start', requireHost, (req, res) => {
   if (error) return res.status(400).json({ error });
   const state = engine.buildSessionState(req.session.id);
   res.json({ questionIndex: 0, totalQuestions: state.totalQuestions, answerTimeSeconds: state.answerTimeSeconds });
+});
+
+// Turn auto-advance on or off (before or during a session)
+router.post('/session/:sessionId/auto-advance', requireHost, (req, res) => {
+  const { enabled, seconds } = req.body || {};
+  if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled must be true or false' });
+  const error = engine.setAutoAdvance(req.session.id, enabled, seconds);
+  if (error) return res.status(400).json({ error });
+  const state = engine.buildSessionState(req.session.id);
+  res.json({ ok: true, autoAdvance: state.autoAdvance, autoAdvanceSeconds: state.autoAdvanceSeconds });
 });
 
 // Manual continue to the next question

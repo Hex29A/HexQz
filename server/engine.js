@@ -16,6 +16,8 @@ export const GET_READY_MS = 5000;
 export const REVEAL_MS = 5000;
 export const ROUND_RESULT_MS = 4000;
 export const TIMING_LIMITS = { min: 2, max: 30 };
+export const AUTO_ADVANCE_DEFAULT_S = 3;
+export const AUTO_ADVANCE_LIMITS = { min: 1, max: 30 };
 
 // Per-quiz pacing with the defaults above as fallback.
 export function phaseTimes(quizId) {
@@ -157,7 +159,9 @@ export function buildSessionState(sessionId) {
     lightMode: !!quiz?.light_mode,
     answerTimeSeconds: session.answer_time_seconds || null,
     scoreboardPauseSeconds: session.scoreboard_pause_seconds || 10,
-    getReadySeconds: phaseTimes(session.quiz_id).getReady / 1000
+    getReadySeconds: phaseTimes(session.quiz_id).getReady / 1000,
+    autoAdvance: !!session.auto_mode,
+    autoAdvanceSeconds: autoAdvanceSeconds(session)
   };
 
   if (session.status === 'waiting') {
@@ -247,7 +251,7 @@ export function startSession(sessionId) {
   const questions = getQuestions(session.quiz_id);
   if (questions.length === 0) return 'Quiz has no questions';
   cleanupSession(sessionId);
-  db.prepare('UPDATE session SET status = ?, auto_mode = 0 WHERE id = ?').run('active', sessionId);
+  db.prepare('UPDATE session SET status = ? WHERE id = ?').run('active', sessionId);
   beginQuestion(sessionId, 0);
   return null;
 }
@@ -387,6 +391,44 @@ function scoreboardShown(session) {
   return quiz?.show_scoreboard !== 0;
 }
 
+export function clampAutoAdvanceSeconds(v) {
+  const n = parseInt(v, 10);
+  if (!Number.isFinite(n)) return AUTO_ADVANCE_DEFAULT_S;
+  return Math.max(AUTO_ADVANCE_LIMITS.min, Math.min(AUTO_ADVANCE_LIMITS.max, n));
+}
+
+function autoAdvanceSeconds(session) {
+  return clampAutoAdvanceSeconds(session.auto_advance_seconds ?? AUTO_ADVANCE_DEFAULT_S);
+}
+
+// Auto-advance: from waiting_for_continue, move on by itself after the pause.
+// The timer re-checks the phase and the flag, so a host Continue or turning
+// the option off in the meantime wins.
+function scheduleAutoAdvance(sessionId, session) {
+  if (!session.auto_mode) return;
+  const index = session.current_question_index;
+  schedule(sessionId, () => {
+    const s = activeSession(sessionId, ['waiting_for_continue']);
+    if (!s || !s.auto_mode || s.current_question_index !== index) return;
+    beginQuestion(sessionId, index + 1);
+  }, autoAdvanceSeconds(session) * 1000);
+}
+
+// Host: turn auto-advance on or off for a session (any time before it ends).
+export function setAutoAdvance(sessionId, enabled, seconds) {
+  const session = loadSession(sessionId);
+  if (!session) return 'Session not found';
+  if (session.status === 'finished') return 'Session already finished';
+  const secs = seconds === undefined ? autoAdvanceSeconds(session) : clampAutoAdvanceSeconds(seconds);
+  db.prepare('UPDATE session SET auto_mode = ?, auto_advance_seconds = ? WHERE id = ?').run(enabled ? 1 : 0, secs, sessionId);
+  if (session.status === 'active' && session.current_phase === 'waiting_for_continue') {
+    clearTimers(sessionId);
+    scheduleAutoAdvance(sessionId, loadSession(sessionId));
+  }
+  emit(sessionId, 'session:auto_advance', { autoAdvance: !!enabled, autoAdvanceSeconds: secs });
+  return null;
+}
+
 function nextAfterResults(sessionId, session) {
   const questions = getQuestions(session.quiz_id);
   const index = session.current_question_index;
@@ -399,8 +441,10 @@ function nextAfterResults(sessionId, session) {
     nextQuestion: publicQuestion(questions[index + 1]),
     ...(hidden
       ? { scoresHidden: true, answerCount: getAnswerCount(question.id, sessionId) }
-      : { questionStats: questionStats(question, sessionId), ...(scoreboardShown(session) ? {} : { scoreboardHidden: true }) })
+      : { questionStats: questionStats(question, sessionId), ...(scoreboardShown(session) ? {} : { scoreboardHidden: true }) }),
+    ...(session.auto_mode ? { autoAdvanceSeconds: autoAdvanceSeconds(session) } : {})
   });
+  scheduleAutoAdvance(sessionId, session);
 }
 
 // Host: next question (from any post-question phase). Returns message or null.
@@ -447,7 +491,7 @@ export function resetSession(sessionId) {
   db.transaction(() => {
     db.prepare('DELETE FROM participant WHERE session_id = ?').run(sessionId); // responses cascade
     db.prepare(`
-      UPDATE session SET status = 'waiting', current_question_index = 0, auto_mode = 0,
+      UPDATE session SET status = 'waiting', current_question_index = 0,
         question_started_at = NULL, current_phase = 'waiting', join_code = ?
       WHERE id = ?
     `).run(joinCode, sessionId);
@@ -520,8 +564,11 @@ export function resumeActiveSessions() {
       case 'scoreboard':
         afterScoreboard(s.id);
         break;
+      case 'waiting_for_continue':
+        scheduleAutoAdvance(s.id, s); // no-op unless auto-advance is on: then the host decides
+        break;
       default:
-        break; // waiting_for_continue: host decides
+        break;
     }
     console.log(`[RESUME] session ${s.id} resumed in phase ${s.current_phase}`);
   }
