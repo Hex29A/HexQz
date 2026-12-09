@@ -2,6 +2,10 @@
 
 Notable changes, newest first. Dates are deploy dates.
 
+## 2026-12-09
+
+- **Server dependency security update** — closes the high-severity `engine.io` Dependabot alert by moving the lockfile to engine.io 6.6.13, and the related `ws` advisory (unbounded automatic pong responses) via `ws` 8.23.1 and socket.io-adapter 2.5.9. Lockfile-only change, no code changes; `npm audit --omit=dev` reports 0 vulnerabilities and the server test suite passes.
+
 ## 2026-10-18
 
 - **Dependency security update** — closes all 8 Dependabot alerts in the client: Vite 5 → 6.4, React Router 6 → 7.18 (the app only uses `Routes`, `useParams`, `useNavigate` and `useSearchParams`, which work the same in v7), `npm audit fix` for `source-map-js` and friends, and an override that pins `postcss-selector-parser` to 7.1.6 so Tailwind 3 doesn't have to become Tailwind 4. One build-time `braces` advisory stays open because no fixed version exists yet.
