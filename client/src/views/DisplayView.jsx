@@ -5,6 +5,7 @@ import useSessionSocket, { socket } from '../hooks/useSessionSocket.js';
 import { useCountdown, useGetReadyCountdown } from '../hooks/useCountdown.js';
 import { viewPhase } from '../lib/phase.js';
 import { preloadImage } from '../lib/preload.js';
+import { scoringRule } from '../lib/scoring.js';
 import Scoreboard from '../components/Scoreboard.jsx';
 
 function MiniQR({ joinCode }) {
@@ -61,6 +62,7 @@ export default function DisplayView() {
   const [answers, setAnswers] = useState([]);
   const [scoreboardHidden, setScoreboardHidden] = useState(false);
   const [cover, setCover] = useState({ imageUrl: null, text: null });
+  const [rule, setRule] = useState(null);
 
   const timeRemaining = useCountdown(questionStartedAt, answerTimeSeconds, phase === 'question');
   const getReadyCountdown = useGetReadyCountdown(getReadyStartedAt, getReadySeconds, phase === 'getReady');
@@ -72,6 +74,7 @@ export default function DisplayView() {
     setSessionName(data.sessionName || '');
     setTotalQuestions(data.totalQuestions || 0);
     setScoreboardHidden(!!data.scoreboardHidden);
+    setRule(scoringRule(data.scoringMode, !!data.answerTimeSeconds));
     if (data.status === 'waiting') setCover({ imageUrl: data.coverImageUrl || null, text: data.coverText || null });
     if (data.answerTimeSeconds !== undefined) setAnswerTimeSeconds(data.answerTimeSeconds);
     if (data.getReadySeconds) setGetReadySeconds(data.getReadySeconds);
@@ -163,6 +166,7 @@ export default function DisplayView() {
             <div className="text-7xl font-bold tracking-wider text-accent">{joinCode}</div>
             <p className="text-2xl font-mono font-semibold text-white">{window.location.host}/join</p>
             <p className="text-lg text-text-secondary text-center">Scan QR code or enter code to join</p>
+            {rule && <p className="text-xl text-white/80 text-center mt-2">{rule}</p>}
           </div>
         </div>
       );
@@ -205,6 +209,7 @@ export default function DisplayView() {
         <p className="text-4xl font-mono font-semibold mb-4 text-white">{window.location.host}/join</p>
         
         <p className="text-2xl text-text-secondary">Scan QR code or enter code to join</p>
+        {rule && <p className="text-3xl text-white/80 text-center mt-6">{rule}</p>}
       </div>
     );
   }

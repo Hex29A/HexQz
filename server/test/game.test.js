@@ -190,7 +190,7 @@ test('#16 #9 #7 #19 #18: full game flow scores correctly', async () => {
   assert.equal(db.prepare('SELECT COUNT(*) c FROM participant WHERE session_id = ?').get(s2.sessionId).c, 0);
 });
 
-test('estimation: timed sessions rank by proximity, untimed ties all score 1', async () => {
+test('estimation: classic scoring, timed or not, gives the closest answer(s) 1 point', async () => {
   const token = await createQuiz();
   const estimationId = await addEstimation(token, 100);
 
@@ -201,7 +201,8 @@ test('estimation: timed sessions rank by proximity, untimed ties all score 1', a
   await answer(b, estimationId, { textAnswer: '90' });
   await answer(cId, estimationId, { textAnswer: '50' });
   const closed = await waitFor(c, timed.sessionId, s => s.currentPhase !== 'question');
-  assert.deepEqual(scoresByName(closed), { Anna: 1200, Bo: 800, Cia: 600 });
+  // New quizzes score classic: only the closest answer counts (other modes: scoring.test.js)
+  assert.deepEqual(scoresByName(closed), { Anna: 1, Bo: 0, Cia: 0 });
 
   const untimed = await createSession(token);
   const [d, e, f] = await Promise.all(['Dan', 'Eva', 'Fia'].map(n => register(untimed.joinCode, n)));

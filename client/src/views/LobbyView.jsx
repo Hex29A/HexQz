@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import useSessionSocket, { socket } from '../hooks/useSessionSocket.js';
 import { applyTheme } from '../theme.js';
+import { scoringRule } from '../lib/scoring.js';
 
 export default function LobbyView() {
   const { sessionId } = useParams();
@@ -11,6 +12,7 @@ export default function LobbyView() {
   const displayName = localStorage.getItem(`participantName:${sessionId}`);
   const [participantCount, setParticipantCount] = useState(0);
   const [cover, setCover] = useState({ imageUrl: null, text: null });
+  const [rule, setRule] = useState(null);
 
   const applyState = useCallback((data) => {
     if (!data || data.error) return;
@@ -18,6 +20,7 @@ export default function LobbyView() {
     if (data.status === 'active') navigate(`/game/${sessionId}`);
     if (data.status === 'finished') navigate(`/results/${sessionId}`);
     if (data.participants) setParticipantCount(data.participants.length);
+    setRule(scoringRule(data.scoringMode, !!data.answerTimeSeconds));
     if (data.status === 'waiting') setCover({ imageUrl: data.coverImageUrl || null, text: data.coverText || null });
   }, [navigate, sessionId]);
 
@@ -51,6 +54,7 @@ export default function LobbyView() {
       {!hasCover && <div className="animate-pulse text-6xl mb-6">🎯</div>}
       <h1 className="text-3xl font-bold mb-4">{displayName ? `Hi ${displayName}, you're in!` : "You're in!"}</h1>
       <p className="text-text-secondary text-lg">Waiting for the host to start...</p>
+      {rule && <p className="text-text-secondary text-sm mt-3 max-w-sm">{rule}</p>}
       {participantCount > 0 && (
         <p className="text-text-secondary mt-4">{participantCount} player{participantCount !== 1 ? 's' : ''} ready</p>
       )}

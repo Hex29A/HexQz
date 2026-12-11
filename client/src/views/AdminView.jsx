@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { rememberAdminToken } from '../lib/adminToken.js';
 import { shrinkImage } from '../lib/shrinkImage.js';
+import { SCORING_MODES } from '../lib/scoring.js';
 
 // Number inputs keep the raw text while typing; clamp only on blur/submit,
 // otherwise clearing the field to type a new value snaps it to the min/fallback.
@@ -216,6 +217,8 @@ export default function AdminView() {
           </label>
         )}
       </div>
+
+      <ScoringEditor quiz={quiz} saveQuiz={saveQuiz} />
 
       <PacingEditor quiz={quiz} saveQuiz={saveQuiz} />
 
@@ -705,6 +708,25 @@ const PACING_FIELDS = [
   { key: 'revealSeconds', label: 'Correct answer' },
   { key: 'winnerSeconds', label: 'Round winner' }
 ];
+
+function ScoringEditor({ quiz, saveQuiz }) {
+  const value = quiz.scoringMode || 'auto';
+  return (
+    <div className="mb-6 p-4 bg-gray-800 rounded-lg border border-gray-700">
+      <h2 className="font-semibold mb-1">Scoring</h2>
+      <p className="text-xs text-gray-400 mb-3">Applies to sessions started after you change it; a running session keeps the mode it started with.</p>
+      <div className="flex flex-col gap-2">
+        {[...SCORING_MODES, { id: 'auto', label: 'Automatic', desc: 'timed sessions score like Kahoot, untimed like Classic (how quizzes worked before modes)' }].map(m => (
+          <label key={m.id} className="flex items-start gap-2 text-sm text-gray-300 cursor-pointer">
+            <input type="radio" name="scoringMode" className="mt-1" checked={value === m.id}
+              onChange={() => saveQuiz({ scoringMode: m.id === 'auto' ? null : m.id })} />
+            <span><span className="font-semibold text-white">{m.label}</span> — {m.desc}</span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function PacingEditor({ quiz, saveQuiz }) {
   const [values, setValues] = useState(() => Object.fromEntries(PACING_FIELDS.map(f => [f.key, quiz[f.key] ?? 5])));

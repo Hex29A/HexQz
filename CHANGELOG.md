@@ -2,6 +2,14 @@
 
 Notable changes, newest first. Dates are deploy dates.
 
+## 2026-12-11
+
+- **Scoring modes per quiz** (#42) — a new `quiz.scoring_mode` (admin page, *Scoring*): **classic** (default for new quizzes) pays 1 point per correct answer and breaks ties on the lowest total response time over correct answers; **bonus** pays 3 points plus 1 for the fastest correct answer on each question (shared on an exact tie); **kahoot** pays 500 + 500 × (1 − t/T) for a correct answer, so it never drops below 500 (the old scale went down to 0 at the time limit). Estimation questions place answers by distance with dense ranking (equal distance = same place): classic 1 for the closest, bonus 3/2/1, kahoot 1000/600/300, everyone else 0, with no extra for an exact hit. multi_part pays the share of right parts times the mode's correct score (classic can therefore store halves, so scores are rounded to cents on every write). Untimed sessions have no speed part: classic 1, bonus 3, kahoot 500.
+  - Existing quizzes keep `scoring_mode` NULL, which derives the mode per session (timed → kahoot, untimed → classic). The mode is frozen on the session when it starts, so editing the quiz mid-game cannot mix scales.
+  - The bonus is computed when the question closes and is recomputed rather than stacked, so it is idempotent and follows a host override (ruling the fastest answer wrong moves the bonus to the next one). New column `response.bonus_points` records the bonus part of `points_awarded`.
+  - Players see "+X" after each question (`questionPoints` in `session:correct_answer`, `session:scores` and the polled state); the lobby and the big screen show a one-line rule. Results and CSV keep their format.
+  - Estimation scoring in classic untimed matches before; timed estimation sessions of new quizzes now score classic instead of the 1000/800/600 table.
+
 ## 2026-12-09
 
 - **Client dependency security update** — closes the three high-severity Dependabot alerts in the client: React Router 7.18.4 → 7.18.7 (two advisories) and `ws` → 8.23.1 (unbounded automatic pong responses). `socket.io-client` pins `ws` to `~8.21`, so an `overrides` entry forces the patched version; the browser build uses the native WebSocket and never bundles `ws`. `npm audit` reports 0 vulnerabilities, the client builds and the server test suite passes.

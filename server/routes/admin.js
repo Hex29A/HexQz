@@ -6,7 +6,8 @@ import { fileURLToPath } from 'url';
 import { mkdirSync } from 'fs';
 import rateLimit from 'express-rate-limit';
 import db from '../db/db.js';
-import { str, hexColor, imageUrl, num, questionType, answerList } from '../validate.js';
+import { str, hexColor, imageUrl, num, questionType, answerList, ValidationError } from '../validate.js';
+import { SCORING_MODES } from '../scoring.js';
 import { GET_READY_MS, REVEAL_MS, ROUND_RESULT_MS, TIMING_LIMITS } from '../engine.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -143,7 +144,8 @@ router.post('/quiz', requireAdmin, (req, res) => {
   const logoUrl = imageUrl(req.body.logoUrl, 'logoUrl');
   const id = randomUUID();
   const adminToken = randomUUID();
-  db.prepare('INSERT INTO quiz (id, title, admin_token, theme_color, logo_url) VALUES (?, ?, ?, ?, ?)').run(id, title, adminToken, themeColor, logoUrl);
+  // New quizzes start in classic scoring; old rows stay NULL (derived per session).
+  db.prepare('INSERT INTO quiz (id, title, admin_token, theme_color, logo_url, scoring_mode) VALUES (?, ?, ?, ?, ?, ?)').run(id, title, adminToken, themeColor, logoUrl, 'classic');
   res.status(201).json({ quizId: id, adminToken });
 });
 
@@ -161,7 +163,8 @@ router.get('/quiz/:adminToken', (req, res) => {
     lightMode: !!quiz.light_mode, hideScoresUntilEnd: !!quiz.hide_scores_until_end, showScoreboard: quiz.show_scoreboard !== 0,
     coverImageUrl: quiz.cover_image_url, coverText: quiz.cover_text, logoUrl: quiz.logo_url, createdAt: quiz.created_at,
     getReadySeconds: quiz.get_ready_seconds ?? GET_READY_MS / 1000, revealSeconds: quiz.reveal_seconds ?? REVEAL_MS / 1000,
-    winnerSeconds: quiz.winner_seconds ?? ROUND_RESULT_MS / 1000, questions: questionsWithAnswers });
+    winnerSeconds: quiz.winner_seconds ?? ROUND_RESULT_MS / 1000,
+    scoringMode: SCORING_MODES.includes(quiz.scoring_mode) ? quiz.scoring_mode : null, questions: questionsWithAnswers });
 });
 
 router.put('/quiz/:adminToken', (req, res) => {
@@ -183,7 +186,16 @@ router.put('/quiz/:adminToken', (req, res) => {
   const getReady = pace(req.body.getReadySeconds, quiz.get_ready_seconds);
   const reveal = pace(req.body.revealSeconds, quiz.reveal_seconds);
   const winner = pace(req.body.winnerSeconds, quiz.winner_seconds);
-  db.prepare('UPDATE quiz SET title = ?, theme_color = ?, logo_url = ?, light_mode = ?, answer_time_seconds = ?, scoreboard_pause_seconds = ?, hide_scores_until_end = ?, show_scoreboard = ?, cover_image_url = ?, cover_text = ?, get_ready_seconds = ?, reveal_seconds = ?, winner_seconds = ? WHERE id = ?').run(title, themeColor, logoUrl, lightMode ? 1 : 0, answerTime, scoreboardPause, hideScores, scoreboard, coverImage, coverText, getReady, reveal, winner, quiz.id);
+  // Scoring mode: left out keeps the stored value; null/'auto' goes back to
+  // "derive per session" (timed -> kahoot, untimed -> classic).
+  let scoringMode = quiz.scoring_mode;
+  if (req.body.scoringMode !== undefined) {
+    const m = req.body.scoringMode;
+    if (m === null || m === '' || m === 'auto') scoringMode = null;
+    else if (SCORING_MODES.includes(m)) scoringMode = m;
+    else throw new ValidationError(`scoringMode must be one of ${SCORING_MODES.join(', ')} or null`);
+  }
+  db.prepare('UPDATE quiz SET title = ?, theme_color = ?, logo_url = ?, light_mode = ?, answer_time_seconds = ?, scoreboard_pause_seconds = ?, hide_scores_until_end = ?, show_scoreboard = ?, cover_image_url = ?, cover_text = ?, get_ready_seconds = ?, reveal_seconds = ?, winner_seconds = ?, scoring_mode = ? WHERE id = ?').run(title, themeColor, logoUrl, lightMode ? 1 : 0, answerTime, scoreboardPause, hideScores, scoreboard, coverImage, coverText, getReady, reveal, winner, scoringMode, quiz.id);
   res.json({ ok: true });
 });
 
