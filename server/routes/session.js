@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import db from '../db/db.js';
 import { str } from '../validate.js';
 import * as engine from '../engine.js';
+import { sessionMode, standingsOrder } from '../scoring.js';
 
 const router = Router();
 
@@ -45,6 +46,12 @@ router.post('/quiz/:adminToken/session', (req, res) => {
   res.status(201).json({ sessionId, joinCode, sessionName: name });
 });
 
+// The winner of a finished session, with the mode's tie-break applied.
+function finalWinner(s) {
+  const top = engine.getSessionScores(s.id)[0];
+  return top ? { name: top.name, score: top.score } : { name: s.winner_name, score: s.winner_score };
+}
+
 // List sessions for a quiz
 router.get('/quiz/:adminToken/sessions', (req, res) => {
   const quiz = db.prepare('SELECT * FROM quiz WHERE admin_token = ?').get(req.params.adminToken);
@@ -72,7 +79,7 @@ router.get('/quiz/:adminToken/sessions', (req, res) => {
     answerTimeSeconds: s.answer_time_seconds,
     scoreboardPauseSeconds: s.scoreboard_pause_seconds,
     autoAdvance: !!s.auto_mode,
-    winner: s.status === 'finished' && s.winner_name ? { name: s.winner_name, score: s.winner_score } : null
+    winner: s.status === 'finished' && s.winner_name ? finalWinner(s) : null
   })));
 });
 
@@ -171,7 +178,7 @@ router.get('/session/:sessionId/results', (req, res) => {
 
   const quiz = db.prepare('SELECT * FROM quiz WHERE id = ?').get(session.quiz_id);
   const questions = engine.getQuestions(session.quiz_id);
-  const participants = db.prepare('SELECT * FROM participant WHERE session_id = ? ORDER BY score DESC').all(session.id);
+  const participants = db.prepare(`SELECT * FROM participant WHERE session_id = ? ${standingsOrder(sessionMode(session, quiz))}`).all(session.id);
   const responses = getResponseMap(session.id);
   const answerMap = getQuizAnswerMap(session.quiz_id);
 
@@ -222,7 +229,7 @@ router.get('/session/:sessionId/export', (req, res) => {
   if (!session) return res.status(404).json({ error: 'Session not found' });
 
   const quiz = db.prepare('SELECT * FROM quiz WHERE id = ?').get(session.quiz_id);
-  const participants = db.prepare('SELECT * FROM participant WHERE session_id = ? ORDER BY score DESC').all(session.id);
+  const participants = db.prepare(`SELECT * FROM participant WHERE session_id = ? ${standingsOrder(sessionMode(session, quiz))}`).all(session.id);
   const questions = engine.getQuestions(session.quiz_id);
   const responses = getResponseMap(session.id);
   const answerMap = getQuizAnswerMap(session.quiz_id);

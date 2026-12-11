@@ -7,7 +7,7 @@ Real-time quiz platform. Create quizzes, control the pace, players join via QR c
 ## Features
 
 - **Admin-paced or Auto-mode** — host controls when to advance, or let the quiz run automatically
-- **Speed-based scoring** — points scale from 1000 (instant answer) to 0 (at time limit), rewarding faster responses
+- **Scoring modes** — pick per quiz: *classic* (1 point per correct answer, ties broken by total response time), *bonus* (3 points, +1 for the fastest correct answer) or *kahoot* (500–1000 points, faster is more). Players see "+X" after every question and the big screen shows the rule while players join
 - **QR code join** — participants scan QR and go straight to name entry (no manual code needed)
 - **Multiple question types** — single/multiple choice, true/false, free text, numeric, estimation, multi-part
 - **Team support** — optional team names for group play

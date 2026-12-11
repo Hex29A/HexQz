@@ -1,27 +1,10 @@
 import { Router } from 'express';
 import { randomUUID, randomBytes, timingSafeEqual } from 'crypto';
 import db from '../db/db.js';
-import { closeQuestion, getAnswerCount } from '../engine.js';
+import { closeQuestion, getAnswerCount, getSessionScores, getQuestions } from '../engine.js';
+import { sessionMode, correctPoints, partialPoints, addScore, round2, applyFastestBonus } from '../scoring.js';
 
 const router = Router();
-
-// Calculate points based on response time
-// basePoints: maximum points (e.g., 1000)
-// responseTimeMs: time taken to answer in milliseconds
-// maxTimeSeconds: maximum allowed time to answer
-function calculateSpeedPoints(basePoints, responseTimeMs, maxTimeSeconds = 30) {
-  if (!responseTimeMs || responseTimeMs < 0) return basePoints;
-  
-  const maxTimeMs = maxTimeSeconds * 1000;
-  if (responseTimeMs >= maxTimeMs) return 0; // Too slow, no points
-  
-  // Linear decay: 100% points at 0ms, 0% at maxTime
-  // Points = basePoints * (1 - (timeElapsed / maxTime))
-  const timeRatio = responseTimeMs / maxTimeMs;
-  const multiplier = Math.max(0, 1 - timeRatio);
-  
-  return Math.round(basePoints * multiplier);
-}
 
 // Validate join code
 router.get('/join/:joinCode', (req, res) => {
@@ -158,14 +141,10 @@ router.post('/answer', (req, res) => {
   // Determine correctness
   let isCorrect = 0;
   let points = 0;
-  const isTimed = !!session.answer_time_seconds;
-  const basePoints = isTimed ? 1000 : 1; // Speed-based scoring when timed, 1pt per correct when untimed
-  const speedMaxTime = session.answer_time_seconds || 30;
-
-  // Scoring helper: speed-based when timed, flat 1pt when untimed
-  const awardPoints = (responseTimeMs) => {
-    return isTimed ? calculateSpeedPoints(basePoints, responseTimeMs, speedMaxTime) : 1;
-  };
+  // Points follow the session's scoring mode (classic / bonus / kahoot, see scoring.js).
+  const mode = sessionMode(session, quiz);
+  const answerSeconds = session.answer_time_seconds || 0;
+  const awardPoints = (timeMs) => correctPoints(mode, timeMs, answerSeconds);
 
   if (question.type === 'single_choice' || question.type === 'true_false') {
     if (answerId) {
@@ -230,12 +209,8 @@ router.post('/answer', (req, res) => {
       }
 
       if (totalParts > 0) {
-        if (isTimed) {
-          const partialMultiplier = matchedParts / totalParts;
-          points = Math.round(calculateSpeedPoints(1000, responseTimeMs, speedMaxTime) * partialMultiplier);
-        } else {
-          points = matchedParts; // 1pt per correct part in untimed mode
-        }
+        // Share of right parts times the mode's correct score.
+        points = partialPoints(mode, responseTimeMs, answerSeconds, matchedParts, totalParts);
         isCorrect = matchedParts === totalParts ? 1 : 0;
       }
     }
@@ -262,10 +237,8 @@ router.post('/answer', (req, res) => {
         WHERE id = ?
       `).run(storedAnswerId, storedTextAnswer, storedSelectedIds, isCorrect, points, responseTimeMs, existing.id);
 
-      const pointsDiff = points - oldPoints;
-      if (pointsDiff !== 0 && question.type !== 'estimation') {
-        db.prepare('UPDATE participant SET score = score + ? WHERE id = ?').run(pointsDiff, participantId);
-      }
+      const pointsDiff = round2(points - oldPoints);
+      if (pointsDiff !== 0 && question.type !== 'estimation') addScore(participantId, pointsDiff);
     } else {
       const responseId = randomUUID();
       db.prepare(`
@@ -273,9 +246,7 @@ router.post('/answer', (req, res) => {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(responseId, participantId, questionId, storedAnswerId, storedTextAnswer, storedSelectedIds, isCorrect, points, responseTimeMs);
 
-      if (points > 0 && question.type !== 'estimation') {
-        db.prepare('UPDATE participant SET score = score + ? WHERE id = ?').run(points, participantId);
-      }
+      if (points > 0 && question.type !== 'estimation') addScore(participantId, points);
     }
   });
   saveResponse();
@@ -362,35 +333,34 @@ router.post('/session/:sessionId/override', (req, res) => {
   `).get(responseId);
   if (!response || response.session_id !== session.id) return res.status(404).json({ error: 'Response not found' });
 
-  // Same scale as normal scoring (issue #19): speed-based out of 1000 when the
-  // session is timed, flat 1 point when untimed.
+  // Same scale as normal scoring (issue #19): the session's scoring mode.
+  // A bonus the response held is stripped here; for a closed question it is
+  // recomputed below, so the fastest-answer bonus follows the new verdict.
+  const mode = sessionMode(session);
   const oldPoints = response.points_awarded || 0;
-  const newPoints = isCorrect
-    ? (session.answer_time_seconds
-        ? calculateSpeedPoints(1000, response.response_time_ms, session.answer_time_seconds)
-        : 1)
-    : 0;
-  const pointsDiff = newPoints - oldPoints;
+  const newPoints = isCorrect ? correctPoints(mode, response.response_time_ms, session.answer_time_seconds || 0) : 0;
+  const pointsDiff = round2(newPoints - oldPoints);
 
   db.transaction(() => {
-    db.prepare('UPDATE response SET is_correct = ?, points_awarded = ?, reviewed = 1 WHERE id = ?')
+    db.prepare('UPDATE response SET is_correct = ?, points_awarded = ?, bonus_points = 0, reviewed = 1 WHERE id = ?')
       .run(isCorrect ? 1 : 0, newPoints, responseId);
+    addScore(response.participant_id, pointsDiff);
 
-    if (pointsDiff !== 0) {
-      db.prepare('UPDATE participant SET score = score + ? WHERE id = ?')
-        .run(pointsDiff, response.participant_id);
-    }
+    const questions = getQuestions(session.quiz_id);
+    const stillOpen = session.status === 'active' && session.current_phase === 'question'
+      && questions[session.current_question_index]?.id === response.question_id;
+    const question = questions.find(q => q.id === response.question_id);
+    if (question && !stillOpen) applyFastestBonus(question, session.id);
   })();
 
   // Broadcast updated scores
   const io = req.app.get('io');
-  const scores = db.prepare(`
-    SELECT display_name, team_name, score FROM participant
-    WHERE session_id = ? ORDER BY score DESC
-  `).all(session.id).map(p => ({ name: p.display_name, team: p.team_name, score: p.score }));
+  const scores = getSessionScores(session.id);
   io.to(`session:${session.id}`).emit('session:scores', { scores });
 
-  res.json({ ok: true, pointsDiff });
+  // pointsDiff is this response's own change, bonus included.
+  const after = db.prepare('SELECT points_awarded FROM response WHERE id = ?').get(responseId);
+  res.json({ ok: true, pointsDiff: round2((after?.points_awarded || 0) - oldPoints) });
 });
 
 export default router;

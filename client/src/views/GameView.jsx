@@ -6,6 +6,7 @@ import { viewPhase } from '../lib/phase.js';
 import { preloadImage } from '../lib/preload.js';
 import { applyTheme } from '../theme.js';
 import Scoreboard from '../components/Scoreboard.jsx';
+import { formatPoints } from '../lib/scoring.js';
 
 const POLL_INTERVAL = 8000;
 const CANDY = ['🍬', '🍭', '🍫', '🧁', '🍪', '🎉', '🍩', '🍰', '⭐', '🌟'];
@@ -29,6 +30,18 @@ function CandyFireworks() {
         </div>
       ))}
       <style>{`@keyframes candy-fall { 0% { top: -10%; opacity: 1; transform: translateX(0) rotate(0deg); } 100% { top: 110%; opacity: 0; transform: translateX(var(--drift)) rotate(720deg); } } .animate-candy-fall { animation: candy-fall var(--duration, 3s) ease-in forwards; }`}</style>
+    </div>
+  );
+}
+
+// "+X" for this player after a question closes.
+function PointsBadge({ points }) {
+  if (points === null || points === undefined) return null;
+  return (
+    <div className="text-center my-3">
+      <span className={`inline-block px-5 py-2 rounded-full text-2xl font-bold border-2 ${points > 0 ? 'text-green-400 border-green-400/60 bg-green-400/10' : 'text-text-secondary border-border-theme'}`}>
+        {formatPoints(points)} <span className="text-base font-semibold">{points === 1 ? 'point' : 'points'}</span>
+      </span>
     </div>
   );
 }
@@ -57,6 +70,8 @@ export default function GameView() {
   const [roundWinner, setRoundWinner] = useState(null);
   const [questionWinner, setQuestionWinner] = useState(null);
   const [scoreboardHidden, setScoreboardHidden] = useState(false);
+  // What this player scored on the question just closed (null = not revealed).
+  const [myPoints, setMyPoints] = useState(null);
   const questionIdRef = useRef(null);
 
   const timeRemaining = useCountdown(questionStartedAt, answerTimeSeconds, phase === 'question');
@@ -77,7 +92,7 @@ export default function GameView() {
     preloadImage(data.preloadImageUrl);
     // A new question clears the previous round's champion, otherwise a
     // question nobody got right showed the last winner again.
-    setRoundWinner(null); setQuestionWinner(null);
+    setRoundWinner(null); setQuestionWinner(null); setMyPoints(null);
     setPhase('question');
   }, []);
 
@@ -98,8 +113,9 @@ export default function GameView() {
     if (view === 'question') { showQuestion(data); return; }
     setQuestion(data.question); setQuestionIndex(data.questionIndex);
     setRoundWinner(data.roundWinner || null); setQuestionWinner(data.roundWinner || null);
+    setMyPoints(data.questionPoints ? (data.questionPoints[participantId] ?? 0) : null);
     setPhase(view);
-  }, [navigate, sessionId, showQuestion]);
+  }, [navigate, sessionId, showQuestion, participantId]);
 
   useEffect(() => { if (!participantId || !participantSecret) navigate('/join'); }, [participantId, participantSecret, navigate]);
 
@@ -112,9 +128,9 @@ export default function GameView() {
       'session:get_ready': (d) => { preloadImage(d.preloadImageUrl); if (d.countdown) setGetReadySeconds(d.countdown); setGetReadyStartedAt(d.getReadyStartedAt); setQuestionIndex(d.nextQuestionIndex); setTotalQuestions(d.totalQuestions); setPhase('getReady'); },
       'session:question': showQuestion,
       'session:answer_count': (d) => setLiveCount({ count: d.count, total: d.total }),
-      'session:correct_answer': () => setPhase('correctAnswer'),
+      'session:correct_answer': (d) => { if (d?.questionPoints) setMyPoints(d.questionPoints[participantId] ?? 0); setPhase('correctAnswer'); },
       'session:round_result': (d) => { setRoundWinner(d.winner); setQuestionWinner(d.winner || null); setPhase('roundResult'); },
-      'session:scores': (d) => { setScores(d.scores || []); setQuestionWinner(d.roundWinner || null); setPhase('scoreboard'); },
+      'session:scores': (d) => { if (d.questionPoints) setMyPoints(d.questionPoints[participantId] ?? 0); setScores(d.scores || []); setQuestionWinner(d.roundWinner || null); setPhase('scoreboard'); },
       'session:waiting_for_continue': (d) => { if (d?.scoreboardHidden) setScoreboardHidden(true); setPhase(d?.scoresHidden ? 'locked' : 'scoreboard'); },
       'session:finished': () => navigate(`/results/${sessionId}`),
       'session:reset': () => {
@@ -202,12 +218,14 @@ export default function GameView() {
             <div className="text-center"><p className="text-sm text-text-secondary">Points</p><p className="text-2xl font-bold text-green-400">+{roundWinner.points}</p></div>
           </div>
         </div>
+        <PointsBadge points={myPoints} />
       </div>
     );
   }
 
   if (phase === 'scoreboard') return (
     <div className="flex flex-col min-h-screen p-4 justify-center">
+      <PointsBadge points={myPoints} />
       {questionWinner && (
         <div className="mb-4 text-center">
           <div className="inline-block bg-accent/20 border-2 border-accent rounded-lg px-6 py-3">
@@ -254,6 +272,7 @@ export default function GameView() {
       )}
       <div className="flex-1 flex flex-col justify-center">
         <h2 className="text-xl font-bold text-center mb-2">{question.text}</h2>
+        {phase === 'correctAnswer' && <PointsBadge points={myPoints} />}
         {question.imageUrl && <img src={question.imageUrl} alt="" className="max-h-48 mx-auto rounded-lg mb-4" />}
         {submitted && !oneTap ? (
           <div className="text-center py-8">

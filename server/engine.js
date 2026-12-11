@@ -11,6 +11,7 @@
 // handshake, so a reloaded page always gets the full picture.
 
 import db from './db/db.js';
+import { sessionMode, standingsOrder, applyFastestBonus, questionPoints, addScore, denseRanks, ESTIMATION_TABLES } from './scoring.js';
 
 export const GET_READY_MS = 5000;
 export const REVEAL_MS = 5000;
@@ -91,8 +92,12 @@ export function publicAnswers(questionId) {
 export function getSessionScores(sessionId) {
   return db.prepare(`
     SELECT display_name, team_name, score FROM participant
-    WHERE session_id = ? ORDER BY score DESC
+    WHERE session_id = ? ${standingsOrder(modeForSession(sessionId))}
   `).all(sessionId).map(p => ({ name: p.display_name, team: p.team_name, score: p.score }));
+}
+
+function modeForSession(sessionId) {
+  return sessionMode(loadSession(sessionId));
 }
 
 export function getRoundWinner(questionId, sessionId) {
@@ -158,6 +163,7 @@ export function buildSessionState(sessionId) {
     themeColor: quiz?.theme_color || null,
     lightMode: !!quiz?.light_mode,
     answerTimeSeconds: session.answer_time_seconds || null,
+    scoringMode: sessionMode(session),
     scoreboardPauseSeconds: session.scoreboard_pause_seconds || 10,
     getReadySeconds: phaseTimes(session.quiz_id).getReady / 1000,
     autoAdvance: !!session.auto_mode,
@@ -206,6 +212,7 @@ export function buildSessionState(sessionId) {
   if (current && revealed) {
     state.roundWinner = getRoundWinner(current.id, sessionId);
     state.questionStats = questionStats(current, sessionId);
+    state.questionPoints = questionPoints(current.id, sessionId);
   }
   if (current && (revealed || phase === 'waiting_for_continue')) {
     const next = questions[index + 1];
@@ -251,7 +258,8 @@ export function startSession(sessionId) {
   const questions = getQuestions(session.quiz_id);
   if (questions.length === 0) return 'Quiz has no questions';
   cleanupSession(sessionId);
-  db.prepare('UPDATE session SET status = ? WHERE id = ?').run('active', sessionId);
+  // Freeze the scoring mode: editing the quiz mid-game must not mix two scales.
+  db.prepare('UPDATE session SET status = ?, scoring_mode = ? WHERE id = ?').run('active', sessionMode({ ...session, scoring_mode: null }), sessionId);
   beginQuestion(sessionId, 0);
   return null;
 }
@@ -315,6 +323,7 @@ export function closeQuestion(sessionId) {
   if (question.type === 'estimation' && question.correct_value !== null) {
     scoreEstimationQuestion(question, sessionId);
   }
+  applyFastestBonus(question, sessionId);
   // Hidden mode: no reveal at all — lock the answers and wait for the host.
   if (scoresHidden(session)) {
     console.log(`[CLOSE] ${sessionId} Q${session.current_question_index + 1}: answers locked (hidden mode)`);
@@ -327,7 +336,7 @@ export function closeQuestion(sessionId) {
 
   const { reveal } = phaseTimes(session.quiz_id);
   setPhase(sessionId, 'correct_answer');
-  emit(sessionId, 'session:correct_answer', { ...stats, displayDuration: reveal / 1000 });
+  emit(sessionId, 'session:correct_answer', { ...stats, questionPoints: questionPoints(question.id, sessionId), displayDuration: reveal / 1000 });
   schedule(sessionId, () => showRoundResult(sessionId), reveal);
   return true;
 }
@@ -368,6 +377,7 @@ export function showScoreboard(sessionId) {
   emit(sessionId, 'session:scores', {
     scores: getSessionScores(sessionId),
     roundWinner: question ? getRoundWinner(question.id, sessionId) : null,
+    questionPoints: question ? questionPoints(question.id, sessionId) : {},
     scoreboardPauseSeconds: pause / 1000,
     scoreboardStartedAt: Math.floor(Date.now() / 1000)
   });
@@ -492,14 +502,16 @@ export function resetSession(sessionId) {
     db.prepare('DELETE FROM participant WHERE session_id = ?').run(sessionId); // responses cascade
     db.prepare(`
       UPDATE session SET status = 'waiting', current_question_index = 0,
-        question_started_at = NULL, current_phase = 'waiting', join_code = ?
+        question_started_at = NULL, current_phase = 'waiting', scoring_mode = NULL, join_code = ?
       WHERE id = ?
     `).run(joinCode, sessionId);
   })();
   return joinCode;
 }
 
-// Score an estimation question for ONE session: rank responses by proximity.
+// Score an estimation question for ONE session: place the answers by
+// distance (dense ranking, equal distance = same place) and pay the mode's
+// table: classic 1, bonus 3/2/1, kahoot 1000/600/300; the rest score 0.
 // Transactional and idempotent per session.
 const scoreEstimationQuestion = db.transaction((question, sessionId) => {
   const responses = db.prepare(`
@@ -511,30 +523,15 @@ const scoreEstimationQuestion = db.transaction((question, sessionId) => {
 
   const ranked = responses
     .map(r => ({ ...r, distance: Math.abs(parseFloat(r.text_answer) - question.correct_value) }))
-    .filter(r => !Number.isNaN(r.distance))
-    .sort((a, b) => a.distance - b.distance);
+    .filter(r => !Number.isNaN(r.distance));
+  const places = denseRanks(ranked.map(r => r.distance));
+  const table = ESTIMATION_TABLES[modeForSession(sessionId)];
 
   const updateResponse = db.prepare('UPDATE response SET is_correct = ?, points_awarded = ? WHERE id = ?');
-  const updateScore = db.prepare('UPDATE participant SET score = score + ? WHERE id = ?');
-
-  // Untimed sessions give 1 point per correct answer, so the ranking table
-  // would drown everything else: only the closest (ties included) score, 1 each.
-  const { answer_time_seconds } = db.prepare('SELECT answer_time_seconds FROM session WHERE id = ?').get(sessionId);
-  if (!answer_time_seconds) {
-    const best = ranked[0]?.distance;
-    ranked.forEach(r => {
-      const won = r.distance === best;
-      updateResponse.run(won ? 1 : 0, won ? 1 : 0, r.id);
-      if (won) updateScore.run(1, r.participant_id);
-    });
-    return;
-  }
-
-  const table = [1000, 800, 600, 500, 400];
   ranked.forEach((r, i) => {
-    const points = (i < table.length ? table[i] : 200) + (r.distance === 0 ? 200 : 0);
-    updateResponse.run(1, points, r.id);
-    updateScore.run(points, r.participant_id);
+    const points = table[places[i]] ?? 0;
+    updateResponse.run(points > 0 ? 1 : 0, points, r.id);
+    addScore(r.participant_id, points);
   });
 });
 

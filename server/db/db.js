@@ -94,4 +94,13 @@ if (!hasOnDelete('response', 'question', 'CASCADE') || !hasOnDelete('participant
   console.log('[DB] Migrated participant/response tables to ON DELETE rules');
 }
 
+// Scoring modes (issue #42). quiz.scoring_mode NULL = derive per session
+// (timed -> kahoot, untimed -> classic). The session freezes its mode when it
+// starts so editing the quiz mid-game cannot mix two scales. Added after the
+// table rebuild above so that rebuild cannot drop them.
+ensureColumn('quiz', 'scoring_mode', 'TEXT');
+ensureColumn('session', 'scoring_mode', 'TEXT');
+// The part of points_awarded that is the fastest-answer bonus (bonus mode).
+ensureColumn('response', 'bonus_points', 'INTEGER NOT NULL DEFAULT 0');
+
 export default db;
