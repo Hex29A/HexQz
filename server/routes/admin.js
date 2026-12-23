@@ -67,11 +67,26 @@ function hasAdminSecret(req) {
   return validSessionToken(req.cookies.admin_session) || safeEqual(req.headers['x-admin-secret'], secret);
 }
 
-function requireAdmin(req, res, next) {
+// The header is a second way in, so wrong guesses there are limited like the
+// login form. Only failed (401) attempts count; cookie sessions are unaffected.
+const secretHeaderLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: (req) => req.headers['x-admin-secret'] === undefined,
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req, res) => res.statusCode !== 401,
+  message: { error: 'Too many attempts, try again later' }
+});
+
+function checkAdmin(req, res, next) {
   if (!process.env.ADMIN_SECRET) return res.status(503).json({ error: 'ADMIN_SECRET not configured' });
   if (!hasAdminSecret(req)) return res.status(401).json({ error: 'Unauthorized' });
   next();
 }
+
+const requireAdmin = [secretHeaderLimiter, checkAdmin];
 
 // Brute-force protection on the login form (issue #3). Keyed by client IP;
 // app.set('trust proxy', 1) makes that the real IP behind the reverse proxy.
@@ -280,7 +295,7 @@ router.delete('/quiz/:adminToken/question/:questionId', (req, res) => {
 });
 
 // Upload always requires either the admin session or a valid quiz admin token.
-router.post('/upload', (req, res) => {
+router.post('/upload', secretHeaderLimiter, (req, res) => {
   if (!hasAdminSecret(req)) {
     const adminToken = req.headers['x-admin-token'];
     const quiz = adminToken ? db.prepare('SELECT id FROM quiz WHERE admin_token = ?').get(adminToken) : null;
