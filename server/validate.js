@@ -16,9 +16,13 @@ export function str(value, { field, max, required = false, trim = true } = {}) {
   return v || null;
 }
 
+// The admin page stores a preset by name (see client/src/theme.js).
+export const THEME_PRESETS = ['indigo', 'emerald', 'rose', 'amber', 'cyan', 'violet', 'synthwave', 'startrek', 'sunset', 'slate'];
+
 export function hexColor(value, fallback = '#6366f1') {
   if (value === undefined || value === null || value === '') return fallback;
-  if (typeof value !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(value)) throw new ValidationError('Invalid color (expected #rrggbb)');
+  if (THEME_PRESETS.includes(value)) return value;
+  if (typeof value !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(value)) throw new ValidationError('Invalid color (expected #rrggbb or a preset theme)');
   return value.toLowerCase();
 }
 
