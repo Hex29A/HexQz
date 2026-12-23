@@ -138,6 +138,24 @@ router.post('/answer', (req, res) => {
     return res.status(400).json({ error: 'Answer too long' });
   }
 
+  // Reject shapes the scoring below cannot read, instead of failing with a 500.
+  if (textAnswer !== undefined && textAnswer !== null) {
+    let value = textAnswer;
+    if (question.type === 'multi_part') {
+      if (typeof value === 'string') { try { value = JSON.parse(value); } catch { value = {}; } }
+      const isParts = value && typeof value === 'object' && !Array.isArray(value)
+        && Object.values(value).every(v => typeof v === 'string');
+      if (!isParts) return res.status(400).json({ error: 'Invalid textAnswer' });
+    } else if (typeof value !== 'string') {
+      return res.status(400).json({ error: 'Invalid textAnswer' });
+    }
+  }
+  if (answerId !== undefined && answerId !== null && answerId !== '') {
+    const known = new Set(db.prepare('SELECT id FROM answer WHERE question_id = ?').all(questionId).map(a => a.id));
+    const ids = Array.isArray(answerId) ? answerId : [answerId];
+    if (ids.length === 0 || !ids.every(id => known.has(id))) return res.status(400).json({ error: 'Invalid answerId' });
+  }
+
   // Determine correctness
   let isCorrect = 0;
   let points = 0;
