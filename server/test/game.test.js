@@ -294,7 +294,7 @@ test('#11: CSV export neutralises formulas and sanitises the filename', async ()
   const s = await createSession(token);
   await register(s.joinCode, '@Eva');
   await register(s.joinCode, '=SUM(A1)');
-  const res = await fetch(`${server.base}/api/session/${s.sessionId}/export`);
+  const res = await fetch(`${server.base}/api/session/${s.sessionId}/export`, { headers: { 'x-admin-token': token } });
   assert.equal(res.status, 200);
   const disposition = res.headers.get('content-disposition');
   assert.match(disposition, /filename="Fest_2026_SUM_A1_.._x-results.csv"/);
