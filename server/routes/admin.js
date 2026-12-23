@@ -247,6 +247,28 @@ router.post('/quiz/:adminToken/question', (req, res) => {
   res.status(201).json({ questionId });
 });
 
+// Rewrites the answer rows in the given order. An answer whose text is
+// unchanged keeps its id, so responses from earlier sessions still resolve.
+function replaceAnswers(questionId, answers) {
+  const old = db.prepare('SELECT id, text, part_label FROM answer WHERE question_id = ?').all(questionId);
+  const picked = db.prepare(`
+    SELECT r.id, r.answer_id FROM response r WHERE r.question_id = ? AND r.answer_id IS NOT NULL
+  `).all(questionId);
+  db.prepare('DELETE FROM answer WHERE question_id = ?').run(questionId); // nulls response.answer_id
+
+  const insertAnswer = db.prepare('INSERT INTO answer (id, question_id, text, is_correct, part_label) VALUES (?, ?, ?, ?, ?)');
+  const kept = new Set();
+  for (const a of answers) {
+    const i = old.findIndex(o => o.text === a.text && o.part_label === a.partLabel);
+    const id = i < 0 ? randomUUID() : old.splice(i, 1)[0].id;
+    kept.add(id);
+    insertAnswer.run(id, questionId, a.text, a.isCorrect, a.partLabel);
+  }
+
+  const restore = db.prepare('UPDATE response SET answer_id = ? WHERE id = ?');
+  for (const r of picked) if (kept.has(r.answer_id)) restore.run(r.answer_id, r.id);
+}
+
 router.put('/quiz/:adminToken/question/:questionId', (req, res) => {
   const quiz = db.prepare('SELECT * FROM quiz WHERE admin_token = ?').get(req.params.adminToken);
   if (!quiz) return res.status(404).json({ error: 'Quiz not found' });
@@ -261,11 +283,7 @@ router.put('/quiz/:adminToken/question/:questionId', (req, res) => {
   const answers = req.body.answers === undefined ? null : answerList(req.body.answers);
   db.transaction(() => {
     db.prepare('UPDATE question SET text = ?, image_url = ?, type = ?, correct_value = ?, tolerance = ?, sort_order = ? WHERE id = ?').run(text, image, type, correctValue, tolerance, sortOrder, question.id);
-    if (answers) {
-      db.prepare('DELETE FROM answer WHERE question_id = ?').run(question.id);
-      const insertAnswer = db.prepare('INSERT INTO answer (id, question_id, text, is_correct, part_label) VALUES (?, ?, ?, ?, ?)');
-      for (const a of answers) insertAnswer.run(randomUUID(), question.id, a.text, a.isCorrect, a.partLabel);
-    }
+    if (answers) replaceAnswers(question.id, answers);
   })();
   res.json({ ok: true });
 });
