@@ -11,7 +11,7 @@
 // handshake, so a reloaded page always gets the full picture.
 
 import db from './db/db.js';
-import { sessionMode, standingsOrder, applyFastestBonus, questionPoints, addScore, denseRanks, ESTIMATION_TABLES } from './scoring.js';
+import { sessionMode, applyFastestBonus, questionPoints, addScore, denseRanks, ESTIMATION_TABLES } from './scoring.js';
 
 export const GET_READY_MS = 5000;
 export const REVEAL_MS = 5000;
@@ -89,11 +89,28 @@ export function publicAnswers(questionId) {
     .map(a => ({ id: a.id, text: a.text, partLabel: a.part_label || undefined }));
 }
 
+// The question players can still answer, or null. Its points must not show up
+// in any standings until it closes: they would tell whether an answer is right.
+function openQuestionId(session) {
+  if (session?.status !== 'active' || session.current_phase !== 'question') return null;
+  return getQuestions(session.quiz_id)[session.current_question_index]?.id || null;
+}
+
 export function getSessionScores(sessionId) {
+  const session = loadSession(sessionId);
+  const open = openQuestionId(session);
+  // Same ordering as standingsOrder(), but without the open question.
+  const tieBreak = sessionMode(session) === 'classic' ? ', total_ms ASC' : '';
   return db.prepare(`
-    SELECT display_name, team_name, score FROM participant
-    WHERE session_id = ? ${standingsOrder(modeForSession(sessionId))}
-  `).all(sessionId).map(p => ({ name: p.display_name, team: p.team_name, score: p.score }));
+    SELECT p.display_name, p.team_name,
+      ROUND(p.score - COALESCE((SELECT r.points_awarded FROM response r
+        WHERE r.participant_id = p.id AND r.question_id = ?), 0), 2) AS score,
+      (SELECT COALESCE(SUM(r.response_time_ms), 0) FROM response r
+        WHERE r.participant_id = p.id AND r.is_correct = 1 AND r.question_id IS NOT ?) AS total_ms
+    FROM participant p
+    WHERE p.session_id = ?
+    ORDER BY score DESC${tieBreak}
+  `).all(open, open, sessionId).map(p => ({ name: p.display_name, team: p.team_name, score: p.score }));
 }
 
 function modeForSession(sessionId) {

@@ -26,6 +26,16 @@ function requireHost(req, res, next) {
   next();
 }
 
+// Answers and verdicts stay with the host until the session is over.
+function requireFinishedOrHost(req, res, next) {
+  const session = engine.loadSession(req.params.sessionId);
+  if (!session) return res.status(404).json({ error: 'Session not found' });
+  if (session.status !== 'finished' && !verifyAdminToken(session.id, req.headers['x-admin-token'])) {
+    return res.status(403).json({ error: 'Results are available when the quiz has finished' });
+  }
+  next();
+}
+
 // Create session
 router.post('/quiz/:adminToken/session', (req, res) => {
   const quiz = db.prepare('SELECT * FROM quiz WHERE admin_token = ?').get(req.params.adminToken);
@@ -172,7 +182,7 @@ function getQuizAnswerMap(quizId) {
 }
 
 // Session results
-router.get('/session/:sessionId/results', (req, res) => {
+router.get('/session/:sessionId/results', requireFinishedOrHost, (req, res) => {
   const session = engine.loadSession(req.params.sessionId);
   if (!session) return res.status(404).json({ error: 'Session not found' });
 
@@ -203,7 +213,7 @@ router.get('/session/:sessionId/results', (req, res) => {
 });
 
 // Session stats
-router.get('/session/:sessionId/stats', (req, res) => {
+router.get('/session/:sessionId/stats', requireFinishedOrHost, (req, res) => {
   const session = engine.loadSession(req.params.sessionId);
   if (!session) return res.status(404).json({ error: 'Session not found' });
 
@@ -224,7 +234,7 @@ router.get('/session/:sessionId/stats', (req, res) => {
 });
 
 // Export CSV
-router.get('/session/:sessionId/export', (req, res) => {
+router.get('/session/:sessionId/export', requireFinishedOrHost, (req, res) => {
   const session = engine.loadSession(req.params.sessionId);
   if (!session) return res.status(404).json({ error: 'Session not found' });
 

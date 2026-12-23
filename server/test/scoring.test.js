@@ -288,7 +288,7 @@ for (const [mode, expected] of [['classic', [1, 1, 0]], ['bonus', [4, 3, 0]], ['
     for (const p of [anna, bo, cia]) assertScoreIsSum(p);
 
     // results and CSV keep their format and use the same order
-    const results = (await c.get(`/session/${s.sessionId}/results`)).body;
+    const results = (await c.get(`/session/${s.sessionId}/results`, { 'x-admin-token': token })).body;
     assert.equal(results.scores[0].name, 'Anna');
     assert.deepEqual(Object.keys(results.breakdown).sort(), ['Anna', 'Bo', 'Cia']);
     assert.deepEqual(Object.keys(results.breakdown.Anna[0]).sort(), ['answer', 'correct', 'points', 'question']);

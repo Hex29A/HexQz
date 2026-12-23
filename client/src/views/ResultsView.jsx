@@ -9,15 +9,22 @@ export default function ResultsView() {
   const navigate = useNavigate();
   const [adminToken] = useState(() => getAdminToken(sessionId));
   const [results, setResults] = useState(null);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    fetch(`/api/session/${sessionId}/results`).then(r => r.json()).then(data => {
+    // Before the quiz has finished only the host may read the results.
+    const headers = adminToken ? { 'X-Admin-Token': adminToken } : {};
+    fetch(`/api/session/${sessionId}/results`, { headers }).then(async r => {
+      const data = await r.json();
+      if (!r.ok) { setError(data.error || 'Could not load results'); return; }
       setResults(data);
       if (data.themeColor) {
         applyTheme(data.themeColor, data.lightMode);
       }
-    });
-  }, [sessionId]);
+    }).catch(() => setError('Could not load results'));
+  }, [sessionId, adminToken]);
+
+  if (error) return <div className="flex items-center justify-center min-h-screen p-6 text-center">{error}</div>;
 
   if (!results) return <div className="flex items-center justify-center min-h-screen"><div className="animate-pulse text-xl">Loading results...</div></div>;
 
