@@ -114,7 +114,7 @@ export default function AdminDashboardView() {
           value={newTitle}
           onChange={e => setNewTitle(e.target.value)}
           maxLength={200}
-          className="flex-1 px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg focus:outline-none focus:border-accent"
+          className="flex-1 min-w-0 px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg focus:outline-none focus:border-accent"
         />
         <button type="submit" className="px-6 py-2 bg-accent hover:opacity-90 rounded-lg font-semibold transition">
           Create
@@ -134,18 +134,18 @@ export default function AdminDashboardView() {
                 onClick={() => navigate(`/admin/${q.adminToken}`)}
                 className="p-4 bg-gray-800 rounded-lg cursor-pointer hover:bg-gray-750 transition border border-gray-700 hover:border-accent"
               >
-                <div className="flex justify-between items-center">
-                  <h2 className="font-semibold text-lg">{q.title}</h2>
-                  <div className="flex items-center gap-3">
+                <div className="flex justify-between items-center max-sm:flex-wrap max-sm:gap-2">
+                  <h2 className="font-semibold text-lg min-w-0 break-words">{q.title}</h2>
+                  <div className="flex items-center gap-3 max-sm:w-full">
                     {q.latestSessionId && q.latestSessionStatus === 'finished' && (
                       <button
                         onClick={(e) => { e.stopPropagation(); rememberAdminToken(q.latestSessionId, q.adminToken); navigate(`/results/${q.latestSessionId}`); }}
-                        className="text-sm text-gray-400 hover:text-white transition"
+                        className="text-sm text-gray-400 hover:text-white transition max-sm:min-h-10 max-sm:min-w-10"
                       >Results</button>
                     )}
                     <span className="text-gray-500 text-sm">{q.sessionCount} session{q.sessionCount !== 1 ? 's' : ''}</span>
-                    <button onClick={(e) => archiveQuiz(q.adminToken, e)} className="text-gray-500 hover:text-gray-300 text-sm">Archive</button>
-                    <button onClick={(e) => deleteQuiz(q.adminToken, e)} className="text-red-400 hover:text-red-300 text-sm">Delete</button>
+                    <button onClick={(e) => archiveQuiz(q.adminToken, e)} className="text-gray-500 hover:text-gray-300 text-sm max-sm:min-h-10 max-sm:min-w-10">Archive</button>
+                    <button onClick={(e) => deleteQuiz(q.adminToken, e)} className="text-red-400 hover:text-red-300 text-sm max-sm:ml-auto max-sm:min-h-10 max-sm:min-w-10">Delete</button>
                   </div>
                 </div>
                 <p className="text-gray-500 text-sm mt-1">{new Date(q.createdAt * 1000).toLocaleDateString()}</p>
@@ -163,12 +163,12 @@ export default function AdminDashboardView() {
                     onClick={() => navigate(`/admin/${q.adminToken}`)}
                     className="p-3 bg-gray-800/50 rounded-lg cursor-pointer hover:bg-gray-800 transition border border-gray-800"
                   >
-                    <div className="flex justify-between items-center">
-                      <h2 className="text-gray-500 text-sm">{q.title}</h2>
-                      <div className="flex items-center gap-3">
+                    <div className="flex justify-between items-center max-sm:flex-wrap max-sm:gap-2">
+                      <h2 className="text-gray-500 text-sm min-w-0 break-words">{q.title}</h2>
+                      <div className="flex items-center gap-3 max-sm:w-full">
                         <span className="text-gray-600 text-xs">{q.sessionCount} session{q.sessionCount !== 1 ? 's' : ''}</span>
-                        <button onClick={(e) => archiveQuiz(q.adminToken, e)} className="text-gray-500 hover:text-gray-300 text-xs">Restore</button>
-                        <button onClick={(e) => deleteQuiz(q.adminToken, e)} className="text-red-400/60 hover:text-red-300 text-xs">Delete</button>
+                        <button onClick={(e) => archiveQuiz(q.adminToken, e)} className="text-gray-500 hover:text-gray-300 text-xs max-sm:min-h-10 max-sm:min-w-10">Restore</button>
+                        <button onClick={(e) => deleteQuiz(q.adminToken, e)} className="text-red-400/60 hover:text-red-300 text-xs max-sm:ml-auto max-sm:min-h-10 max-sm:min-w-10">Delete</button>
                       </div>
                     </div>
                   </div>

@@ -299,7 +299,7 @@ export default function HostView() {
 
   if (!started && !inControlPanel) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen p-6">
+      <div className="flex flex-col items-center justify-center min-h-screen p-6 max-sm:pt-16">
         <nav className="absolute top-4 left-4 text-sm text-gray-400">
           <a href="/admin" onClick={(e) => { e.preventDefault(); navigate('/admin'); }} className="hover:text-white transition">Dashboard</a>
           <span className="mx-2">/</span>
@@ -307,24 +307,24 @@ export default function HostView() {
           <span className="mx-2">/</span>
           <span className="text-white">Lobby</span>
         </nav>
-        <div className="absolute top-4 right-4 flex items-center gap-2">
+        <div className="absolute top-4 right-4 flex items-center gap-2 max-sm:static max-sm:flex-wrap max-sm:justify-center max-sm:mb-6">
           <a 
             href="/admin"
             onClick={(e) => { e.preventDefault(); navigate('/admin'); }}
-            className="px-4 py-2 bg-purple-600 hover:bg-purple-700 rounded-lg text-sm font-semibold transition flex items-center gap-2"
+            className="px-4 py-2 bg-purple-600 hover:bg-purple-700 rounded-lg text-sm font-semibold transition flex items-center gap-2 max-sm:min-h-10"
           >
             🏠 Dashboard
           </a>
           <a 
             href={`/display/${sessionId}`}
             target="_blank"
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm font-semibold transition flex items-center gap-2"
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm font-semibold transition flex items-center gap-2 max-sm:min-h-10"
           >
             📺 Open TV screen
           </a>
           <button
             onClick={() => setShowPhoneQr(true)}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm font-semibold transition flex items-center gap-2"
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm font-semibold transition flex items-center gap-2 max-sm:min-h-10"
           >
             📱 Control from phone
           </button>
@@ -366,7 +366,7 @@ export default function HostView() {
     return (
       <div className="max-w-2xl mx-auto p-6">
         {/* HOST CONTROL PANEL BANNER */}
-        <div className="bg-gradient-to-r from-purple-600 to-blue-600 text-white px-4 py-2 rounded-lg mb-4 flex items-center justify-between shadow-lg">
+        <div className="bg-gradient-to-r from-purple-600 to-blue-600 text-white px-4 py-2 rounded-lg mb-4 flex items-center justify-between max-sm:flex-col max-sm:items-start max-sm:gap-2 shadow-lg">
           <div className="flex items-center gap-2">
             <span className="text-2xl">🎮</span>
             <div>
@@ -374,30 +374,30 @@ export default function HostView() {
               <div className="text-xs opacity-90">Ready to start the quiz</div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-sm:flex-wrap">
             <button 
               onClick={() => setInControlPanel(false)}
-              className="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"
+              className="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 max-sm:min-h-10"
             >
               ← Back to Lobby
             </button>
             <a 
               href="/admin"
               onClick={(e) => { e.preventDefault(); navigate('/admin'); }}
-              className="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"
+              className="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 max-sm:min-h-10"
             >
               🏠 Dashboard
             </a>
             <a 
               href={`/display/${sessionId}`}
               target="_blank"
-              className="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"
+              className="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 max-sm:min-h-10"
             >
               📺 Open TV screen
             </a>
             <button
               onClick={() => setShowPhoneQr(true)}
-              className="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"
+              className="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 max-sm:min-h-10"
             >
               📱 Control from phone
             </button>
@@ -461,7 +461,7 @@ export default function HostView() {
   return (
     <div className="max-w-2xl mx-auto p-6">
       {/* HOST VIEW BANNER */}
-      <div className="bg-gradient-to-r from-purple-600 to-blue-600 text-white px-4 py-2 rounded-lg mb-4 flex items-center justify-between shadow-lg">
+      <div className="bg-gradient-to-r from-purple-600 to-blue-600 text-white px-4 py-2 rounded-lg mb-4 flex items-center justify-between max-sm:flex-col max-sm:items-start max-sm:gap-2 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="text-2xl">🎮</span>
           <div>
@@ -469,24 +469,24 @@ export default function HostView() {
             <div className="text-xs opacity-90">You control the quiz flow from here</div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:flex-wrap">
           <a 
             href="/admin"
             onClick={(e) => { e.preventDefault(); navigate('/admin'); }}
-            className="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"
+            className="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 max-sm:min-h-10"
           >
             🏠 Dashboard
           </a>
           <a 
             href={`/display/${sessionId}`}
             target="_blank"
-            className="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"
+            className="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 max-sm:min-h-10"
           >
             📺 Open TV screen
           </a>
           <button
             onClick={() => setShowPhoneQr(true)}
-            className="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"
+            className="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 max-sm:min-h-10"
           >
             📱 Control from phone
           </button>
