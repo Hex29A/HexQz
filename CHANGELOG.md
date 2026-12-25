@@ -2,6 +2,10 @@
 
 Notable changes, newest first. Dates are deploy dates.
 
+## 2026-12-25
+
+- **Host and editor views on iPhone** (#55) — the quiz editor and the host control panel no longer scroll sideways on a 390 px screen: the theme row, the title row, the control panel banner and the lobby buttons wrap. Text fields are 16 px on narrow screens so iOS does not zoom in on focus, and the small buttons (Archive, Delete, Edit, Results, "×", "+ Add answer" and friends) are at least 40 px high, with Delete set apart from its neighbours. Screens 640 px and wider look as before. `npm run test:layout` in `client` checks this in WebKit (needs Playwright installed and a built client).
+
 ## 2026-12-11
 
 - **Scoring modes per quiz** (#42) — a new `quiz.scoring_mode` (admin page, *Scoring*): **classic** (default for new quizzes) pays 1 point per correct answer and breaks ties on the lowest total response time over correct answers; **bonus** pays 3 points plus 1 for the fastest correct answer on each question (shared on an exact tie); **kahoot** pays 500 + 500 × (1 − t/T) for a correct answer, so it never drops below 500 (the old scale went down to 0 at the time limit). Estimation questions place answers by distance with dense ranking (equal distance = same place): classic 1 for the closest, bonus 3/2/1, kahoot 1000/600/300, everyone else 0, with no extra for an exact hit. multi_part pays the share of right parts times the mode's correct score (classic can therefore store halves, so scores are rounded to cents on every write). Untimed sessions have no speed part: classic 1, bonus 3, kahoot 500.

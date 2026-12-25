@@ -165,8 +165,8 @@ export default function AdminView() {
         <span className="mx-2">/</span>
         <span className="text-white">{quiz.title}</span>
       </nav>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold">{quiz.title}</h1>
+      <div className="flex justify-between items-center mb-6 max-sm:flex-col max-sm:items-stretch max-sm:gap-3">
+        <h1 className="text-3xl font-bold min-w-0 break-words">{quiz.title}</h1>
         <button onClick={startSession} className="px-6 py-2 bg-green-600 hover:bg-green-700 rounded-lg font-semibold transition">
           Create New Session
         </button>
@@ -174,13 +174,13 @@ export default function AdminView() {
 
       {/* Theme Picker */}
       <div className="mb-6 p-4 bg-gray-800 rounded-lg border border-gray-700">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 flex-1">
+        <div className="flex items-center gap-3 max-sm:flex-wrap">
+          <div className="flex items-center gap-2 flex-1 max-sm:basis-full">
             <div className="w-4 h-4 rounded-full shrink-0" style={{ background: THEMES.find(t => t.id === quiz.themeColor)?.accent || quiz.themeColor || '#6366f1' }} />
             <select
               value={THEMES.find(t => t.id === quiz.themeColor) ? quiz.themeColor : '__custom'}
               onChange={(e) => { if (e.target.value !== '__custom') updateTheme(e.target.value); }}
-              className="flex-1 px-3 py-2 bg-gray-700 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-accent"
+              className="flex-1 min-w-0 px-3 py-2 bg-gray-700 rounded-lg text-sm max-sm:text-base max-sm:min-h-10 focus:outline-none focus:ring-1 focus:ring-accent"
             >
               {THEMES.map(t => <option key={t.id} value={t.id}>{t.label} — {t.desc}</option>)}
               <option value="__custom">Custom color</option>
@@ -198,14 +198,14 @@ export default function AdminView() {
           )}
           <button
             onClick={toggleLightMode}
-            className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition text-sm ${quiz.lightMode ? 'bg-yellow-50 border-yellow-300 text-yellow-800' : 'bg-gray-700 border-gray-600 text-gray-300'}`}
+            className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition text-sm max-sm:min-h-10 ${quiz.lightMode ? 'bg-yellow-50 border-yellow-300 text-yellow-800' : 'bg-gray-700 border-gray-600 text-gray-300'}`}
           >
             {quiz.lightMode ? '☀️ Light' : '🌙 Dark'}
           </button>
           <button
             onClick={toggleHideScores}
             title="Skip the round winner and scoreboard after each question; show standings only at the end"
-            className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition text-sm ${quiz.hideScoresUntilEnd ? 'bg-indigo-50 border-indigo-300 text-indigo-800' : 'bg-gray-700 border-gray-600 text-gray-300'}`}
+            className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition text-sm max-sm:min-h-10 ${quiz.hideScoresUntilEnd ? 'bg-indigo-50 border-indigo-300 text-indigo-800' : 'bg-gray-700 border-gray-600 text-gray-300'}`}
           >
             {quiz.hideScoresUntilEnd ? '🙈 Scores hidden until end' : '🏆 Scores after each question'}
           </button>
@@ -228,7 +228,7 @@ export default function AdminView() {
         {quiz.questions.map((q, idx) => (
           <div key={q.id} className="p-4 bg-gray-800 rounded-lg border border-gray-700">
             <div className="flex justify-between items-start">
-              <div className="flex-1">
+              <div className="flex-1 min-w-0 break-words">
                 <span className="text-gray-500 text-sm">Q{idx + 1} — {q.type.replace('_', ' ')}</span>
                 <p className="font-medium mt-1">{q.text}</p>
                 {q.imageUrl && <img src={q.imageUrl} alt="" className="mt-2 max-h-32 rounded" />}
@@ -243,9 +243,9 @@ export default function AdminView() {
                   <p className="text-gray-500 text-sm mt-1">Correct: {q.correctValue} (±{q.tolerance})</p>
                 ) : null}
               </div>
-              <div className="flex gap-2 ml-4">
-                <button onClick={() => { setEditing(q); setShowForm(true); }} className="text-gray-400 hover:text-white transition">Edit</button>
-                <button onClick={() => deleteQuestion(q.id)} className="text-red-400 hover:text-red-300 transition">Delete</button>
+              <div className="flex gap-2 ml-4 max-sm:flex-col max-sm:gap-4">
+                <button onClick={() => { setEditing(q); setShowForm(true); }} className="text-gray-400 hover:text-white transition max-sm:min-h-10 max-sm:min-w-10">Edit</button>
+                <button onClick={() => deleteQuestion(q.id)} className="text-red-400 hover:text-red-300 transition max-sm:min-h-10 max-sm:min-w-10">Delete</button>
               </div>
             </div>
           </div>
@@ -305,13 +305,13 @@ export default function AdminView() {
                       <div className="flex gap-3 items-center ml-auto">
                         <button
                           onClick={() => { rememberAdminToken(s.id, adminToken); navigate(`/results/${s.id}`); }}
-                          className="text-sm text-gray-400 hover:text-white transition"
+                          className="text-sm text-gray-400 hover:text-white transition max-sm:min-h-10 max-sm:min-w-10"
                         >
                           Results
                         </button>
                         <button
                           onClick={() => deleteSession(s.id)}
-                          className="text-sm text-red-400 hover:text-red-300 transition"
+                          className="text-sm text-red-400 hover:text-red-300 transition max-sm:min-h-10 max-sm:min-w-10 max-sm:ml-4"
                         >
                           Delete
                         </button>
@@ -322,14 +322,14 @@ export default function AdminView() {
                         {/* Carries the quiz admin token: shown on the admin screen only, never on the TV. */}
                         <QRCodeSVG value={`${window.location.origin}/host/${s.id}?token=${adminToken}`} size={220} />
                         <p className="text-gray-700 text-sm text-center">Scan with your phone to control this session.<br />Gives admin access to the quiz — don't show it to guests.</p>
-                        <button onClick={() => setPhoneQrFor(null)} className="text-sm text-gray-600 underline">Hide</button>
+                        <button onClick={() => setPhoneQrFor(null)} className="text-sm text-gray-600 underline max-sm:min-h-10 max-sm:min-w-10">Hide</button>
                       </div>
                     )}
                   </div>
                 ) : (
                   <div className="p-3 bg-gray-800 rounded-lg border border-gray-700">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-between max-sm:flex-col max-sm:items-stretch max-sm:gap-2">
+                      <div className="flex items-center gap-2 max-sm:flex-wrap">
                         <span className="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-gray-700 text-gray-400">
                           {s.status}
                         </span>
@@ -344,14 +344,14 @@ export default function AdminView() {
                           {s.scoreboardPauseSeconds && ` · ${s.scoreboardPauseSeconds}s pause`}
                         </span>
                       </div>
-                      <div className="flex gap-3">
-                        <button onClick={() => { rememberAdminToken(s.id, adminToken); navigate(`/host/${s.id}`); }} className="text-sm text-yellow-400 hover:underline">
+                      <div className="flex gap-3 max-sm:justify-end">
+                        <button onClick={() => { rememberAdminToken(s.id, adminToken); navigate(`/host/${s.id}`); }} className="text-sm text-yellow-400 hover:underline max-sm:min-h-10 max-sm:min-w-10">
                           Review
                         </button>
-                        <button onClick={() => { rememberAdminToken(s.id, adminToken); navigate(`/results/${s.id}`); }} className="text-sm text-gray-400 hover:text-white">
+                        <button onClick={() => { rememberAdminToken(s.id, adminToken); navigate(`/results/${s.id}`); }} className="text-sm text-gray-400 hover:text-white max-sm:min-h-10 max-sm:min-w-10">
                           Results
                         </button>
-                        <button onClick={() => deleteSession(s.id)} className="text-sm text-red-400 hover:text-red-300">
+                        <button onClick={() => deleteSession(s.id)} className="text-sm text-red-400 hover:text-red-300 max-sm:min-h-10 max-sm:min-w-10 max-sm:ml-4">
                           Delete
                         </button>
                       </div>
@@ -582,7 +582,7 @@ function QuestionForm({ adminToken, question, onDone, onCancel }) {
                         setAnswers(answers.map((ans, j) => ({ ...ans, isCorrect: j === i })));
                       }
                     }}
-                    className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${a.isCorrect ? 'bg-green-600' : 'bg-gray-600'}`}
+                    className={`w-8 h-8 max-sm:w-10 max-sm:h-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${a.isCorrect ? 'bg-green-600' : 'bg-gray-600'}`}
                   >
                     {String.fromCharCode(65 + i)}
                   </button>
@@ -596,12 +596,12 @@ function QuestionForm({ adminToken, question, onDone, onCancel }) {
                     className="flex-1 px-3 py-1 bg-gray-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent disabled:opacity-50"
                   />
                   {type !== 'true_false' && answers.length > 2 && (
-                    <button type="button" onClick={() => setAnswers(answers.filter((_, j) => j !== i))} className="text-red-400 hover:text-red-300">×</button>
+                    <button type="button" onClick={() => setAnswers(answers.filter((_, j) => j !== i))} className="text-red-400 hover:text-red-300 max-sm:min-h-10 max-sm:min-w-10">×</button>
                   )}
                 </div>
               ))}
               {type !== 'true_false' && answers.length < 6 && (
-                <button type="button" onClick={() => setAnswers([...answers, { text: '', isCorrect: false }])} className="text-sm text-accent hover:underline">
+                <button type="button" onClick={() => setAnswers([...answers, { text: '', isCorrect: false }])} className="text-sm text-accent hover:underline max-sm:min-h-10">
                   + Add answer
                 </button>
               )}
@@ -622,11 +622,11 @@ function QuestionForm({ adminToken, question, onDone, onCancel }) {
                     className="flex-1 px-3 py-1 bg-gray-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent"
                   />
                   {answers.length > 1 && (
-                    <button type="button" onClick={() => setAnswers(answers.filter((_, j) => j !== i))} className="text-red-400">×</button>
+                    <button type="button" onClick={() => setAnswers(answers.filter((_, j) => j !== i))} className="text-red-400 max-sm:min-h-10 max-sm:min-w-10">×</button>
                   )}
                 </div>
               ))}
-              <button type="button" onClick={() => setAnswers([...answers, { text: '', isCorrect: true }])} className="text-sm text-accent hover:underline mt-2">
+              <button type="button" onClick={() => setAnswers([...answers, { text: '', isCorrect: true }])} className="text-sm text-accent hover:underline mt-2 max-sm:min-h-10">
                 + Add accepted answer
               </button>
             </div>
@@ -663,7 +663,7 @@ function QuestionForm({ adminToken, question, onDone, onCancel }) {
                       className="flex-1 px-3 py-1 bg-gray-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent font-semibold"
                     />
                     {parts.length > 1 && (
-                      <button type="button" onClick={() => setParts(parts.filter((_, j) => j !== pi))} className="text-red-400">×</button>
+                      <button type="button" onClick={() => setParts(parts.filter((_, j) => j !== pi))} className="text-red-400 max-sm:min-h-10 max-sm:min-w-10">×</button>
                     )}
                   </div>
                   {part.accepted.map((acc, ai) => (
@@ -674,19 +674,19 @@ function QuestionForm({ adminToken, question, onDone, onCancel }) {
                         onChange={e => setParts(parts.map((p, j) => j === pi ? { ...p, accepted: p.accepted.map((a, k) => k === ai ? e.target.value : a) } : p))}
                         placeholder="Accepted answer"
                         maxLength={500}
-                        className="flex-1 px-3 py-1 bg-gray-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent text-sm"
+                        className="flex-1 px-3 py-1 bg-gray-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent text-sm max-sm:text-base"
                       />
                       {part.accepted.length > 1 && (
-                        <button type="button" onClick={() => setParts(parts.map((p, j) => j === pi ? { ...p, accepted: p.accepted.filter((_, k) => k !== ai) } : p))} className="text-red-400 text-sm">×</button>
+                        <button type="button" onClick={() => setParts(parts.map((p, j) => j === pi ? { ...p, accepted: p.accepted.filter((_, k) => k !== ai) } : p))} className="text-red-400 text-sm max-sm:min-h-10 max-sm:min-w-10">×</button>
                       )}
                     </div>
                   ))}
-                  <button type="button" onClick={() => setParts(parts.map((p, j) => j === pi ? { ...p, accepted: [...p.accepted, ''] } : p))} className="text-xs text-accent hover:underline ml-4 mt-1">
+                  <button type="button" onClick={() => setParts(parts.map((p, j) => j === pi ? { ...p, accepted: [...p.accepted, ''] } : p))} className="text-xs text-accent hover:underline ml-4 mt-1 max-sm:min-h-10">
                     + Add alternative spelling
                   </button>
                 </div>
               ))}
-              <button type="button" onClick={() => setParts([...parts, { label: '', accepted: [''] }])} className="text-sm text-accent hover:underline">
+              <button type="button" onClick={() => setParts([...parts, { label: '', accepted: [''] }])} className="text-sm text-accent hover:underline max-sm:min-h-10">
                 + Add part
               </button>
             </div>
@@ -749,7 +749,7 @@ function PacingEditor({ quiz, saveQuiz }) {
               value={values[f.key]}
               onChange={(e) => setValues(vals => ({ ...vals, [f.key]: e.target.value }))}
               onBlur={() => save(f.key)}
-              className="w-16 px-2 py-1 bg-gray-700 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-accent"
+              className="w-16 px-2 py-1 bg-gray-700 rounded-lg text-sm max-sm:text-base focus:outline-none focus:ring-1 focus:ring-accent"
             />
             s
           </label>
@@ -775,13 +775,13 @@ function CoverEditor({ quiz, saveQuiz }) {
         onChange={(e) => setText(e.target.value)}
         placeholder="Cover text (optional)"
         maxLength={300}
-        className="w-full px-3 py-2 mb-3 bg-gray-700 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-accent"
+        className="w-full px-3 py-2 mb-3 bg-gray-700 rounded-lg text-sm max-sm:text-base focus:outline-none focus:ring-1 focus:ring-accent"
       />
       <ImageUpload imageUrl={imageUrl} setImageUrl={setImageUrl} uploading={uploading} setUploading={setUploading} />
       <button
         onClick={() => saveQuiz({ coverText: text.trim() || null, coverImageUrl: imageUrl || null })}
         disabled={!dirty || uploading}
-        className="mt-3 px-4 py-2 bg-accent hover:opacity-90 disabled:opacity-40 rounded-lg text-sm font-semibold transition"
+        className="mt-3 px-4 py-2 bg-accent hover:opacity-90 disabled:opacity-40 rounded-lg text-sm font-semibold transition max-sm:min-h-10"
       >
         Save cover
       </button>
@@ -861,7 +861,7 @@ function ImageUpload({ imageUrl, setImageUrl, uploading, setUploading }) {
         placeholder="Or paste image URL"
         value={imageUrl}
         onChange={e => setImageUrl(e.target.value)}
-        className="px-3 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent text-sm"
+        className="px-3 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent text-sm max-sm:text-base"
       />
       {error && <p className="text-red-400 text-xs">{error}</p>}
       {imageUrl && (
@@ -870,7 +870,7 @@ function ImageUpload({ imageUrl, setImageUrl, uploading, setUploading }) {
           <button
             type="button"
             onClick={() => setImageUrl('')}
-            className="absolute top-1 right-1 w-6 h-6 bg-black/70 rounded-full flex items-center justify-center text-white text-xs hover:bg-red-600 transition"
+            className="absolute top-1 right-1 w-6 h-6 max-sm:w-10 max-sm:h-10 bg-black/70 rounded-full flex items-center justify-center text-white text-xs hover:bg-red-600 transition"
           >&times;</button>
         </div>
       )}
